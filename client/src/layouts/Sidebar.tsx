@@ -57,12 +57,12 @@ const navigation: NavigationItem[] = [
     icon: ShoppingCart,
     roles: ["owner", "outlet_manager"],
   },
-  // {
-  //   label: "Returns",
-  //   path: "/returns",
-  //   icon: RotateCcw,
-  //   roles: [ "outlet_manager"],
-  // },
+  {
+    label: "Returns",
+    path: "/returns",
+    icon: RotateCcw,
+    roles: [ "outlet_manager"],
+  },
   {
     label: "Outlets",
     path: "/outlets",
