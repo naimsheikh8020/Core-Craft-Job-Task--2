@@ -13,29 +13,67 @@ import {
   stockMovements,
 } from "../../data/inventory.data";
 
+import { useAuthStore } from "../../store/auth.store";
+
 export default function Inventory() {
+  const user = useAuthStore((state) => state.user);
+
+  const isOwner = user?.role === "owner";
+  const assignedOutletId = user?.outlet?.id;
+
+  if (!isOwner && !assignedOutletId) {
+    return <div className="p-4 text-center text-slate-500">No outlet assigned</div>;
+  }
+
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("all");
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
-
   const [showMovements, setShowMovements] = useState(false);
+
+  const visibleInventory = useMemo(() => {
+    if (isOwner) return initialInventory;
+
+    if (!assignedOutletId) return [];
+
+    return initialInventory.filter(
+      (item) => item.locationId === assignedOutletId,
+    );
+  }, [isOwner, assignedOutletId]);
+
+  const visibleMovements = useMemo(() => {
+    if (isOwner) return stockMovements;
+
+    if (!user?.outlet?.name) return [];
+
+    return stockMovements.filter(
+      (movement) => movement.location === user.outlet?.name,
+    );
+  }, [isOwner, user?.outlet?.name]);
+
+  const visibleLocations = useMemo(() => {
+    if (isOwner) return locations;
+
+    return locations.filter(
+      (item) => item.id === assignedOutletId,
+    );
+  }, [isOwner, assignedOutletId]);
 
   const categories = useMemo(
     () =>
       Array.from(
-        new Set(initialInventory.map((item) => item.category)),
+        new Set(visibleInventory.map((item) => item.category)),
       ).map((item) => ({
         value: item,
         label: item,
       })),
-    [],
+    [visibleInventory],
   );
 
   const filteredInventory = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
-    return initialInventory.filter((item) => {
+    return visibleInventory.filter((item) => {
       const matchesSearch =
         !normalizedSearch ||
         item.productName.toLowerCase().includes(normalizedSearch) ||
@@ -67,14 +105,14 @@ export default function Inventory() {
         matchesStatus
       );
     });
-  }, [search, location, category, status]);
+  }, [visibleInventory, search, location, category, status]);
 
-  const clearFilters = () => {
+  function clearFilters() {
     setSearch("");
     setLocation("all");
     setCategory("all");
     setStatus("all");
-  };
+  }
 
   const hasActiveFilters =
     search.trim() !== "" ||
@@ -82,14 +120,13 @@ export default function Inventory() {
     category !== "all" ||
     status !== "all";
 
-  const locationOptions = locations.map((item) => ({
+  const locationOptions = visibleLocations.map((item) => ({
     value: item.id,
     label: item.name,
   }));
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -97,7 +134,9 @@ export default function Inventory() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Monitor stock levels across your warehouse and outlets.
+            {isOwner
+              ? "Monitor stock levels across your warehouse and outlets."
+              : `Monitor stock levels at ${user?.outlet?.name ?? "your outlet"}.`}
           </p>
         </div>
 
@@ -111,10 +150,8 @@ export default function Inventory() {
         </button>
       </div>
 
-      {/* Summary */}
-      <InventorySummary inventory={initialInventory} />
+      <InventorySummary inventory={visibleInventory} />
 
-      {/* Inventory table and filters */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <InventoryFilters
           search={search}
@@ -133,16 +170,15 @@ export default function Inventory() {
 
         <InventoryTable
           inventory={filteredInventory}
-          totalRecords={initialInventory.length}
+          totalRecords={visibleInventory.length}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
         />
       </div>
 
-      {/* Stock movement history */}
       {showMovements && (
         <StockMovementHistory
-          movements={stockMovements}
+          movements={visibleMovements}
           onClose={() => setShowMovements(false)}
         />
       )}

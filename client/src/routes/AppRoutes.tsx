@@ -18,8 +18,8 @@ import  Sales  from "../pages/Sales/Sales";
 import { Returns } from "../pages/Returns/Returns";
 import  Outlets  from "../pages/Outlets/Outlets";
 // import { Users } from "../pages/Users/Users";
-import { Reports } from "../pages/Reports/Reports";
-import { CashClosing } from "../pages/CashClosing/CashClosing";
+// import { Reports } from "../pages/Reports/Reports";
+// import { CashClosing } from "../pages/CashClosing/CashClosing";
 
 import { useAuthStore } from "../store/auth.store";
 import type { UserRole } from "../types/auth.types";
@@ -123,23 +123,23 @@ export function AppRoutes() {
           />
 
 
-          <Route
+          {/* <Route
             path="/reports"
             element={
               <RoleRoute roles={["owner"]}>
                 <Reports />
               </RoleRoute>
             }
-          />
+          /> */}
 
-          <Route
+          {/* <Route
             path="/cash-closing"
             element={
               <RoleRoute roles={["outlet_manager"]}>
                 <CashClosing />
               </RoleRoute>
             }
-          />
+          /> */}
         </Route>
       </Route>
 

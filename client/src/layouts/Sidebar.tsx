@@ -57,12 +57,12 @@ const navigation: NavigationItem[] = [
     icon: ShoppingCart,
     roles: ["owner", "outlet_manager"],
   },
-  {
-    label: "Returns",
-    path: "/returns",
-    icon: RotateCcw,
-    roles: [ "outlet_manager"],
-  },
+  // {
+  //   label: "Returns",
+  //   path: "/returns",
+  //   icon: RotateCcw,
+  //   roles: [ "outlet_manager"],
+  // },
   {
     label: "Outlets",
     path: "/outlets",
@@ -81,12 +81,12 @@ const navigation: NavigationItem[] = [
   //   icon: ChartNoAxesCombined,
   //   roles: ["owner"],
   // },
-  {
-    label: "Cash Closing",
-    path: "/cash-closing",
-    icon: Wallet,
-    roles: ["outlet_manager"],
-  },
+  // {
+  //   label: "Cash Closing",
+  //   path: "/cash-closing",
+  //   icon: Wallet,
+  //   roles: ["outlet_manager"],
+  // },
 ];
 
 export function Sidebar() {

@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from "react";
 import { ArrowLeftRight, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +23,14 @@ import type {
   TransferStatus,
 } from "../../types/transfer.types";
 
+import { useAuthStore } from "../../store/auth.store";
+
 export default function Transfers() {
+  const user = useAuthStore((state) => state.user);
+
+  const isOwner = user?.role === "owner";
+  const assignedOutletId = user?.outlet?.id;
+
   const [transfers, setTransfers] = useState<StockTransfer[]>(initialTransfers);
 
   const [search, setSearch] = useState("");
@@ -35,10 +43,22 @@ export default function Transfers() {
   const [receivingTransfer, setReceivingTransfer] =
     useState<StockTransfer | null>(null);
 
+  const visibleTransfers = useMemo(() => {
+    if (isOwner) return transfers;
+
+    if (!assignedOutletId) return [];
+
+    return transfers.filter(
+      (transfer) =>
+        transfer.fromLocationId === assignedOutletId ||
+        transfer.toLocationId === assignedOutletId,
+    );
+  }, [transfers, isOwner, assignedOutletId]);
+
   const filteredTransfers = useMemo(() => {
     const searchTerm = search.trim().toLowerCase();
 
-    return transfers.filter((transfer) => {
+    return visibleTransfers.filter((transfer) => {
       const matchesSearch =
         !searchTerm ||
         transfer.reference.toLowerCase().includes(searchTerm) ||
@@ -55,7 +75,15 @@ export default function Transfers() {
 
       return matchesSearch && matchesStatus && matchesLocation;
     });
-  }, [transfers, search, status, location]);
+  }, [visibleTransfers, search, status, location]);
+
+  const visibleLocations = useMemo(() => {
+    if (isOwner) return transferLocations;
+
+    return transferLocations.filter(
+      (item) => item.id === assignedOutletId,
+    );
+  }, [isOwner, assignedOutletId]);
 
   const hasActiveFilters =
     search.trim() !== "" || status !== "all" || location !== "all";
@@ -67,6 +95,11 @@ export default function Transfers() {
   }
 
   function handleCreateTransfer(data: CreateTransferInput): boolean {
+    if (!isOwner) {
+      toast.error("You are not allowed to create transfers.");
+      return false;
+    }
+
     const product = transferProducts.find(
       (item) => item.id === data.productId,
     );
@@ -115,6 +148,11 @@ export default function Transfers() {
   }
 
   function handleDispatch(transferId: string) {
+    if (!isOwner) {
+      toast.error("Only the owner can dispatch transfers.");
+      return;
+    }
+
     const transfer = transfers.find((item) => item.id === transferId);
 
     if (!transfer || transfer.status !== "draft") return;
@@ -137,17 +175,25 @@ export default function Transfers() {
   function handleReceive(data: ReceiveTransferInput) {
     if (!receivingTransfer) return;
 
-    const transferId = receivingTransfer.id;
-    const missingQuantity =
-      receivingTransfer.quantity - data.receivedQuantity;
+    const transfer = transfers.find(
+      (item) => item.id === receivingTransfer.id,
+    );
 
-    let nextStatus: TransferStatus = "received";
+    if (!transfer || transfer.status !== "in-transit") return;
 
-    if (missingQuantity > 0 && data.receivedQuantity > 0) {
-      nextStatus = "discrepancy";
-    } else if (missingQuantity > 0 && data.receivedQuantity === 0) {
-      nextStatus = "discrepancy";
+    if (
+      !isOwner &&
+      (!assignedOutletId || transfer.toLocationId !== assignedOutletId)
+    ) {
+      toast.error("You can only receive transfers for your assigned outlet.");
+      return;
     }
+
+    const transferId = transfer.id;
+    const missingQuantity = transfer.quantity - data.receivedQuantity;
+
+    const nextStatus: TransferStatus =
+      missingQuantity > 0 ? "discrepancy" : "received";
 
     setTransfers((current) =>
       current.map((item) =>
@@ -179,42 +225,44 @@ export default function Transfers() {
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
             <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
               <ArrowLeftRight size={20} />
             </div>
+
             <h1 className="text-2xl font-bold text-slate-900">
               Stock Transfers
             </h1>
           </div>
 
           <p className="mt-2 text-sm text-slate-500">
-            Move inventory between your warehouse and outlets.
+            {isOwner
+              ? "Manage stock transfers across your warehouse and outlets."
+              : `Manage incoming and outgoing transfers for ${user?.outlet?.name ?? "your outlet"}.`}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          <Plus size={18} />
-          New Transfer
-        </button>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+          >
+            <Plus size={18} />
+            New Transfer
+          </button>
+        )}
       </div>
 
-      {/* Summary */}
-      <TransferSummary transfers={transfers} />
+      <TransferSummary transfers={visibleTransfers} />
 
-      {/* Filters */}
       <TransferFilters
         search={search}
         status={status}
         location={location}
-        locations={transferLocations}
+        locations={visibleLocations}
         onSearchChange={setSearch}
         onStatusChange={setStatus}
         onLocationChange={setLocation}
@@ -222,22 +270,34 @@ export default function Transfers() {
         hasActiveFilters={hasActiveFilters}
       />
 
-      {/* Transfer table */}
       <TransferTable
         transfers={filteredTransfers}
-        onDispatch={handleDispatch}
-        onReceive={setReceivingTransfer}
+        onDispatch={isOwner ? handleDispatch : () => undefined}
+        onReceive={(transfer) => {
+          const canReceive =
+            isOwner ||
+            (Boolean(assignedOutletId) &&
+              transfer.toLocationId === assignedOutletId);
+
+          if (!canReceive) {
+            toast.error("You can only receive transfers for your outlet.");
+            return;
+          }
+
+          setReceivingTransfer(transfer);
+        }}
         onView={setSelectedTransfer}
       />
 
-      {/* Modals */}
-      <CreateTransferModal
-        isOpen={isCreateModalOpen}
-        locations={transferLocations}
-        products={transferProducts}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreateTransfer}
-      />
+      {isOwner && (
+        <CreateTransferModal
+          isOpen={isCreateModalOpen}
+          locations={transferLocations}
+          products={transferProducts}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSubmit={handleCreateTransfer}
+        />
+      )}
 
       <ReceiveTransferModal
         transfer={receivingTransfer}

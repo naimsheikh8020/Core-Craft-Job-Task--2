@@ -21,81 +21,106 @@ import {
   type SalesPeriod,
 } from "../../utils/sales.utils";
 
+import { useAuthStore } from "../../store/auth.store";
+
 export default function Sales() {
+  const user = useAuthStore((state) => state.user);
+
+  const isOwner = user?.role === "owner";
+  const assignedOutletId = user?.outlet?.id;
+
   const [selectedOutlet, setSelectedOutlet] = useState("all");
   const [selectedPeriod, setSelectedPeriod] =
     useState<SalesPeriod>("all");
 
+  const effectiveOutlet = isOwner
+    ? selectedOutlet
+    : assignedOutletId ?? "none";
+
   const filteredSales = useMemo(() => {
-    const outletSales =
-      selectedOutlet === "all"
-        ? initialSales
-        : initialSales.filter(
-            (sale) => sale.outletId === selectedOutlet,
-          );
+    const outletSales = initialSales.filter(
+      (sale) =>
+        effectiveOutlet !== "all" &&
+        sale.outletId === effectiveOutlet ||
+        effectiveOutlet === "all",
+    );
 
     return filterByPeriod(outletSales, selectedPeriod);
-  }, [selectedOutlet, selectedPeriod]);
+  }, [effectiveOutlet, selectedPeriod]);
 
   const filteredReturns = useMemo(() => {
-    const outletReturns =
-      selectedOutlet === "all"
-        ? initialReturns
-        : initialReturns.filter(
-            (item) => item.outletId === selectedOutlet,
-          );
+    const outletReturns = initialReturns.filter(
+      (item) =>
+        effectiveOutlet !== "all" &&
+        item.outletId === effectiveOutlet ||
+        effectiveOutlet === "all",
+    );
 
     return filterByPeriod(outletReturns, selectedPeriod);
-  }, [selectedOutlet, selectedPeriod]);
+  }, [effectiveOutlet, selectedPeriod]);
 
-  const visibleOutlets =
-    selectedOutlet === "all"
-      ? salesOutlets
-      : salesOutlets.filter((outlet) => outlet.id === selectedOutlet);
+  const visibleOutlets = salesOutlets.filter(
+    (outlet) =>
+      effectiveOutlet === "all" || outlet.id === effectiveOutlet,
+  );
+
+  const currentOutlet = salesOutlets.find(
+    (outlet) => outlet.id === effectiveOutlet,
+  );
 
   const totals = getSalesTotals(filteredSales, filteredReturns);
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Page Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
-              <ShoppingBag size={22} />
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
+            <ShoppingBag size={22} />
+          </div>
 
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Sales Overview
-              </h1>
-              <p className="mt-1 text-sm text-slate-500">
-                Monitor sales, payments, orders, returns and refunds
-                across your outlets.
-              </p>
-            </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Sales Overview
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-500">
+              {isOwner
+                ? "Monitor sales, payments, orders, returns and refunds across your outlets."
+                : `Monitor sales and payments at ${user?.outlet?.name ?? "your outlet"}.`}
+            </p>
           </div>
         </div>
 
-        <SalesFilters
-          outlets={salesOutlets}
-          selectedOutlet={selectedOutlet}
-          selectedPeriod={selectedPeriod}
-          onOutletChange={setSelectedOutlet}
-          onPeriodChange={setSelectedPeriod}
-        />
+        {isOwner && (
+          <SalesFilters
+            outlets={salesOutlets}
+            selectedOutlet={selectedOutlet}
+            selectedPeriod={selectedPeriod}
+            onOutletChange={setSelectedOutlet}
+            onPeriodChange={setSelectedPeriod}
+          />
+        )}
+
+        {!isOwner && (
+          <SalesFilters
+            outlets={visibleOutlets}
+            selectedOutlet={effectiveOutlet}
+            selectedPeriod={selectedPeriod}
+            onOutletChange={() => undefined}
+            onPeriodChange={setSelectedPeriod}
+          />
+        )}
       </div>
 
-      {/* Selected outlet information */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
         <div className="flex items-center gap-2 text-sm text-indigo-900">
           <BarChart3 size={17} />
           <span className="font-semibold">
-            {selectedOutlet === "all"
-              ? "Business-wide performance"
-              : salesOutlets.find(
-                  (outlet) => outlet.id === selectedOutlet,
-                )?.name}
+            {isOwner
+              ? effectiveOutlet === "all"
+                ? "Business-wide performance"
+                : currentOutlet?.name ?? "Selected outlet"
+              : user?.outlet?.name ?? "Assigned outlet"}
           </span>
         </div>
 
@@ -108,7 +133,6 @@ export default function Sales() {
         </span>
       </div>
 
-      {/* Main Summary */}
       <section className="space-y-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
@@ -130,21 +154,20 @@ export default function Sales() {
         />
       </section>
 
-      {/* Payment and Outlet Performance */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <PaymentBreakdown sales={filteredSales} />
 
-        <OutletPerformance
-          outlets={visibleOutlets}
-          sales={filteredSales}
-          returns={filteredReturns}
-        />
+        {isOwner && (
+          <OutletPerformance
+            outlets={visibleOutlets}
+            sales={filteredSales}
+            returns={filteredReturns}
+          />
+        )}
       </div>
 
-      {/* Sales History */}
       <SalesTable sales={filteredSales} />
 
-      {/* Returns History */}
       <ReturnsTable returns={filteredReturns} />
     </div>
   );

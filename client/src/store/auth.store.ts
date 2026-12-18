@@ -1,55 +1,98 @@
 
 import { create } from "zustand";
+
 import type {
   AuthState,
   LoginCredentials,
   User,
 } from "../types/auth.types";
 
+import {
+  initialManagers,
+  initialOutlets,
+} from "../data/outlets.data";
+
 interface AuthStore extends AuthState {
   login: (credentials: LoginCredentials) => Promise<boolean>;
   logout: () => void;
 }
 
-const demoUsers: (User & { password: string })[] = [
-  {
-    id: "user-001",
-    name: "Naim Sheikh",
-    email: "owner@retail.com",
-    password: "password123",
-    role: "owner",
-  },
-  {
-    id: "user-002",
-    name: "Outlet Manager",
-    email: "manager@retail.com",
-    password: "password123",
-    role: "outlet_manager",
-    outlet: {
-      id: "outlet-001",
-      name: "Dhanmondi Outlet",
-      address: "Dhanmondi, Dhaka",
-    },
-  },
-];
+// Demo owner account
+const ownerAccount = {
+  id: "user-001",
+  name: "Naim Sheikh",
+  email: "owner@retail.com",
+  password: "password123",
+  role: "owner" as const,
+};
 
 export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
   isAuthenticated: false,
 
-  login: async ({ email, password }) => {
-    const matchedUser = demoUsers.find(
-      (user) =>
-        user.email.toLowerCase() === email.toLowerCase() &&
-        user.password === password,
+  login: async ({ email, password }: LoginCredentials) => {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 1. Check owner login
+    if (
+      normalizedEmail === ownerAccount.email &&
+      password === ownerAccount.password
+    ) {
+      const owner: User = {
+        id: ownerAccount.id,
+        name: ownerAccount.name,
+        email: ownerAccount.email,
+        role: "owner",
+      };
+
+      set({
+        user: owner,
+        isAuthenticated: true,
+      });
+
+      return true;
+    }
+
+    // 2. Find an active outlet manager
+    const manager = initialManagers.find(
+      (item) =>
+        item.email.toLowerCase() === normalizedEmail &&
+        item.password === password &&
+        item.status === "active",
     );
 
-    if (!matchedUser) return false;
+    if (!manager) {
+      return false;
+    }
 
-    const { password: _, ...user } = matchedUser;
+    // 3. Find the manager's assigned outlet
+    const assignedOutlet = initialOutlets.find(
+      (outlet) =>
+        outlet.id === manager.outletId &&
+        outlet.status === "active",
+    );
+
+    // Do not allow login if the assigned outlet does not exist
+    // or is inactive.
+    if (!assignedOutlet) {
+      return false;
+    }
+
+    // 4. Create authenticated user with assigned outlet
+    const authenticatedUser: User = {
+      id: manager.id,
+      name: manager.name,
+      email: manager.email,
+      role: "outlet_manager",
+      outlet: {
+        id: assignedOutlet.id,
+        name: assignedOutlet.name,
+        address: assignedOutlet.address,
+      },
+    };
 
     set({
-      user,
+      user: authenticatedUser,
       isAuthenticated: true,
     });
 
