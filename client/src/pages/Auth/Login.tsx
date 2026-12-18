@@ -1,39 +1,45 @@
+
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
-import { useAuthStore } from "../../store/auth.store";
+import { useLogin } from "../../hooks/auth/useLogin";
 
 export function Login() {
-  const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
+  const login = useLogin();
 
-  const [email, setEmail] = useState("owner@retail.com");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState("admin@gmail.com");
+  const [password, setPassword] = useState("admin123");
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setIsLoading(true);
 
-    try {
-      const success = await login({ email, password });
+    login.mutate(
+      { email: email.trim(), password },
+      {
+        onSuccess: (data) => {
+          toast.success("Welcome back!");
 
-      if (!success) {
-        toast.error("Invalid email or password");
-        return;
-      }
+          if (data.user.role === "owner") {
+            navigate("/dashboard", { replace: true });
+          } else {
+            navigate("/dashboard", { replace: true });
+          }
+        },
+        onError: (error) => {
+          const message =
+            error.response?.data?.message ||
+            "Invalid email or password";
 
-      toast.success("Welcome back!");
-      navigate("/dashboard", { replace: true });
-    } catch {
-      toast.error("Something went wrong");
-    } finally {
-      setIsLoading(false);
-    }
+          toast.error(message);
+        },
+      },
+    );
   };
 
   return (
@@ -46,6 +52,7 @@ export function Login() {
         <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
           Welcome back
         </h1>
+
         <p className="mt-2 text-sm text-slate-500">
           Sign in to access your retail operations dashboard.
         </p>
@@ -64,6 +71,7 @@ export function Login() {
             onChange={(event) => setEmail(event.target.value)}
             className="pl-10"
           />
+
           <Mail
             size={17}
             className="absolute left-3 top-[37px] text-slate-400"
@@ -94,44 +102,39 @@ export function Login() {
             className="absolute right-3 top-[37px] text-slate-400"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
-            {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            {showPassword ? (
+              <EyeOff size={17} />
+            ) : (
+              <Eye size={17} />
+            )}
           </button>
         </div>
 
-        <Button type="submit" block isLoading={isLoading} className="w-full">
+        <Button
+          type="submit"
+          isLoading={login.isPending}
+          className="w-full"
+          disabled={login.isPending}
+        >
           Sign in
         </Button>
       </form>
 
       <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
         <p className="text-sm font-semibold text-slate-800">
-          Demo accounts
+          Owner account
         </p>
 
-        <div className="mt-3 space-y-3 text-xs text-slate-600">
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("owner@retail.com");
-              setPassword("password123");
-            }}
-            className="block text-left hover:text-slate-950"
-          >
-            <span className="font-semibold">Owner:</span> owner@retail.com
-          </button>
+        <div className="mt-3 space-y-2 text-xs text-slate-600">
+          <p>
+            <span className="font-semibold">Email:</span>{" "}
+            admin@gmail.com
+          </p>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("manager@retail.com");
-              setPassword("password123");
-            }}
-            className="block text-left hover:text-slate-950"
-          >
-            <span className="font-semibold">Manager:</span> manager@retail.com
-          </button>
-
-          <p>Password for both: password123</p>
+          <p>
+            <span className="font-semibold">Password:</span>{" "}
+            admin123
+          </p>
         </div>
       </div>
     </div>

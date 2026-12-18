@@ -1,19 +1,26 @@
 import { Bell, Menu, Search, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
 import { useAuthStore } from "../store/auth.store";
 import { useUIStore } from "../store/ui.store";
+import { useLogout } from "../hooks/auth/useLogout";
 
 export function Header() {
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+  const logout = useLogout();
+
   const toggleMobileSidebar = useUIStore(
     (state) => state.toggleMobileSidebar,
   );
+
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
+    logout.mutate(undefined, {
+      onSettled: () => {
+        navigate("/login", { replace: true });
+      },
+    });
   };
 
   return (
@@ -50,23 +57,25 @@ export function Header() {
 
         <div className="hidden text-right sm:block">
           <p className="text-sm font-medium text-slate-800">
-            {user?.name}
+            {user?.fullName || "User"}
           </p>
+
           <p className="text-xs capitalize text-slate-500">
-            {user?.role.replace("_", " ")}
+            {user?.role?.replace("_", " ") || "Unknown role"}
           </p>
         </div>
 
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
-          {user?.name.charAt(0).toUpperCase() ?? "U"}
+          {user?.fullName?.charAt(0).toUpperCase() || "U"}
         </div>
 
         <button
           type="button"
           onClick={handleLogout}
+          disabled={logout.isPending}
           title="Logout"
           aria-label="Logout"
-          className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
+          className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
         >
           <LogOut size={18} />
         </button>

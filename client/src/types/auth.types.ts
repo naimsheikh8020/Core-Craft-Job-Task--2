@@ -1,26 +1,23 @@
 
-export type UserRole = "owner" | "outlet_manager";
+import type { Outlet } from "./outlet.types";
 
-export interface Outlet {
-  id: string;
-  name: string;
-  address: string;
-}
+export type UserRole = "owner" | "outlet_manager";
 
 export interface User {
   id: string;
-  name: string;
+  fullName: string;
   email: string;
   role: UserRole;
-  outlet?: Outlet;
+  outlet: Outlet | null;
+  status?: "active" | "inactive";
 }
 
-export interface LoginCredentials {
+export interface LoginInput {
   email: string;
   password: string;
 }
 
-export interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
+export interface AuthResponse {
+  message: string;
+  user: User;
 }
