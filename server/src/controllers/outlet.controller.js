@@ -2,6 +2,7 @@
 import {
   createOutlet as createOutletService,
   getOutlets as getOutletsService,
+  getOutletStats as getOutletStatsService,
 } from "../services/outlet.service.js";
 
 export async function createOutlet(req, res) {
@@ -31,6 +32,24 @@ export async function getOutlets(req, res) {
   } catch {
     return res.status(500).json({
       message: "Failed to fetch outlets",
+    });
+  }
+}
+
+
+export async function getOutletStats(req, res) {
+  try {
+    const stats = await getOutletStatsService();
+
+    return res.status(200).json({
+      message: "Outlet statistics fetched successfully",
+      stats,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Failed to fetch outlet statistics",
     });
   }
 }

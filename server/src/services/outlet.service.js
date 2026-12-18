@@ -35,3 +35,18 @@ export async function createOutlet(data) {
 export async function getOutlets() {
   return Outlet.find().sort({ createdAt: -1 });
 }
+
+export async function getOutletStats() {
+  const [totalOutlets, activeOutlets, totalManagers] =
+    await Promise.all([
+      Outlet.countDocuments(),
+      Outlet.countDocuments({ status: "active" }),
+      User.countDocuments({ role: "outlet_manager" }),
+    ]);
+
+  return {
+    totalOutlets,
+    activeOutlets,
+    totalManagers,
+  };
+}

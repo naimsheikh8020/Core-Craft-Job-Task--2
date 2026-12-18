@@ -15,5 +15,7 @@ router.use(authenticate, allowRoles("owner"));
 
 router.post("/", createOutlet);
 router.get("/", getOutlets);
+router.get("/stats", getOutletStats);
+
 
 export default router;
