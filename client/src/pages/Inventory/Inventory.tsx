@@ -19,11 +19,7 @@ export default function Inventory() {
   const user = useAuthStore((state) => state.user);
 
   const isOwner = user?.role === "owner";
-  const assignedOutletId = user?.outlet?.id;
-
-  if (!isOwner && !assignedOutletId) {
-    return <div className="p-4 text-center text-slate-500">No outlet assigned</div>;
-  }
+  const assignedOutletId = user?.outlet?._id;
 
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("all");
@@ -42,14 +38,10 @@ export default function Inventory() {
   }, [isOwner, assignedOutletId]);
 
   const visibleMovements = useMemo(() => {
-    if (isOwner) return stockMovements;
+    if (!isOwner) return [];
 
-    if (!user?.outlet?.name) return [];
-
-    return stockMovements.filter(
-      (movement) => movement.location === user.outlet?.name,
-    );
-  }, [isOwner, user?.outlet?.name]);
+    return stockMovements;
+  }, [isOwner]);
 
   const visibleLocations = useMemo(() => {
     if (isOwner) return locations;
@@ -125,6 +117,15 @@ export default function Inventory() {
     label: item.name,
   }));
 
+  // Check outlet assignment after all hooks.
+  if (!isOwner && !assignedOutletId) {
+    return (
+      <div className="p-4 text-center text-slate-500">
+        No outlet assigned
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -140,14 +141,17 @@ export default function Inventory() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowMovements((current) => !current)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-        >
-          <Clock3 size={17} />
-          {showMovements ? "Hide movements" : "Stock movements"}
-        </button>
+        {/* Only Owner can see stock movements */}
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setShowMovements((current) => !current)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          >
+            <Clock3 size={17} />
+            {showMovements ? "Hide movements" : "Stock movements"}
+          </button>
+        )}
       </div>
 
       <InventorySummary inventory={visibleInventory} />
@@ -176,7 +180,8 @@ export default function Inventory() {
         />
       </div>
 
-      {showMovements && (
+      {/* Only Owner can see movement history */}
+      {isOwner && showMovements && (
         <StockMovementHistory
           movements={visibleMovements}
           onClose={() => setShowMovements(false)}
