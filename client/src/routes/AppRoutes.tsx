@@ -16,7 +16,7 @@ import  Inventory  from "../pages/Inventory/Inventory";
 import  Transfers  from "../pages/Transfers/Transfers";
 import  Sales  from "../pages/Sales/Sales";
 import { Returns } from "../pages/Returns/Returns";
-import { Outlets } from "../pages/Outlets/Outlets";
+import  Outlets  from "../pages/Outlets/Outlets";
 // import { Users } from "../pages/Users/Users";
 import { Reports } from "../pages/Reports/Reports";
 import { CashClosing } from "../pages/CashClosing/CashClosing";
