@@ -7,6 +7,9 @@ import morgan from "morgan";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import outletRoutes from "./routes/outlet.routes.js";
+import inventoryRoutes from "./routes/inventory.routes.js";
+import productRoutes from "./routes/product.routes.js";
+
 const app = express();
 
 app.use(helmet());
@@ -31,6 +34,8 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/outlets", outletRoutes);
+app.use("/api/inventory", inventoryRoutes);
+app.use("/api/products", productRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
