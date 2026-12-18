@@ -6,7 +6,7 @@ import {
   ShoppingCart,
   RotateCcw,
   Store,
-  Users,
+  // Users,
   ChartNoAxesCombined,
   Wallet,
   PanelLeftClose,
@@ -69,12 +69,12 @@ const navigation: NavigationItem[] = [
     icon: Store,
     roles: ["owner"],
   },
-  {
-    label: "Users",
-    path: "/users",
-    icon: Users,
-    roles: ["owner"],
-  },
+  // {
+  //   label: "Users",
+  //   path: "/users",
+  //   icon: Users,
+  //   roles: ["owner"],
+  // },
   {
     label: "Reports",
     path: "/reports",
