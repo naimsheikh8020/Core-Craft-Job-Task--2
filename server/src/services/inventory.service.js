@@ -34,21 +34,26 @@ function formatInventory(record) {
 
   const available = Math.max(0, record.onHand - record.reserved);
 
+
   return {
-    id: record._id,
-    productId: product._id,
+    id: record._id.toString(),
+
+    productId: product._id.toString(),
     productName: product.name,
     category: product.category,
 
-    variantId: variant._id,
+    variantId: variant._id.toString(),
     variant: `${variant.color} / ${variant.size}`,
     color: variant.color,
     size: variant.size,
     sku: variant.sku,
 
-    locationId: location._id,
-    location: location.name,
+    locationId: location._id.toString(),
+    locationName: location.name,
     locationCode: location.code,
+    locationType: location.code.startsWith("WH-")
+      ? "warehouse"
+      : "outlet",
 
     onHand: record.onHand,
     reserved: record.reserved,
@@ -58,6 +63,7 @@ function formatInventory(record) {
     reorderLevel: variant.reorderLevel,
     status: getInventoryStatus(available, variant.reorderLevel),
   };
+
 }
 
 export async function getInventory(user, filters = {}) {

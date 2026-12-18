@@ -5,6 +5,7 @@ import {
   Package,
   X,
 } from "lucide-react";
+
 import type { StockMovement } from "../../types/inventory.types";
 
 interface StockMovementHistoryProps {
@@ -17,96 +18,100 @@ export default function StockMovementHistory({
   onClose,
 }: StockMovementHistoryProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-950">
+      <div className="flex items-center justify-between border-b border-gray-100 p-5 dark:border-gray-800">
         <div>
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="font-semibold text-gray-900 dark:text-white">
             Recent stock movements
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Recent inventory activity across locations.
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Inventory activity across locations.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           aria-label="Close stock movements"
+          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
         >
           <X size={18} />
         </button>
       </div>
 
-      <div className="divide-y divide-slate-100">
-        {movements.map((movement) => (
-          <MovementRow key={movement.id} movement={movement} />
-        ))}
-      </div>
-    </div>
-  );
-}
+      {movements.length > 0 ? (
+        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          {movements.map((movement) => {
+            const incoming = movement.quantity > 0;
+            const outgoing = movement.quantity < 0;
 
-function MovementRow({
-  movement,
-}: {
-  movement: StockMovement;
-}) {
-  const isIncoming =
-    movement.type === "transfer-in" || movement.type === "return";
+            return (
+              <div
+                key={movement.id}
+                className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`rounded-lg p-2.5 ${
+                      incoming
+                        ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30"
+                        : outgoing
+                          ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30"
+                          : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                    }`}
+                  >
+                    {incoming ? (
+                      <ArrowDownLeft size={18} />
+                    ) : outgoing ? (
+                      <ArrowUpRight size={18} />
+                    ) : (
+                      <Package size={18} />
+                    )}
+                  </div>
 
-  const isOutgoing =
-    movement.type === "transfer-out" || movement.type === "sale";
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">
+                      {movement.description}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {movement.reference} · {movement.location}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      {movement.date}
+                    </p>
+                  </div>
+                </div>
 
-  const icon =
-    movement.type === "transfer-in" ? (
-      <ArrowDownLeft size={17} />
-    ) : movement.type === "transfer-out" ? (
-      <ArrowUpRight size={17} />
-    ) : movement.type === "sale" ? (
-      <Package size={17} />
-    ) : (
-      <ArrowDownLeft size={17} />
-    );
-
-  const iconClass = isIncoming
-    ? "bg-emerald-50 text-emerald-600"
-    : "bg-amber-50 text-amber-600";
-
-  return (
-    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3">
-        <div className={`rounded-lg p-2.5 ${iconClass}`}>
-          {icon}
+                <span
+                  className={`text-sm font-semibold tabular-nums ${
+                    incoming
+                      ? "text-emerald-600"
+                      : outgoing
+                        ? "text-amber-600"
+                        : "text-gray-600 dark:text-gray-300"
+                  }`}
+                >
+                  {incoming ? "+" : ""}
+                  {movement.quantity} units
+                </span>
+              </div>
+            );
+          })}
         </div>
-
-        <div>
-          <p className="text-sm font-medium text-slate-800">
-            {movement.description}
+      ) : (
+        <div className="px-5 py-12 text-center">
+          <Package
+            size={28}
+            className="mx-auto mb-3 text-gray-400"
+          />
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            No stock movements yet
           </p>
-
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-            <span>{movement.reference}</span>
-            <span>•</span>
-            <span>{movement.location}</span>
-            <span>•</span>
-            <span>{movement.date}</span>
-          </div>
+          <p className="mt-1 text-xs text-gray-500">
+            Stock adjustments will appear here.
+          </p>
         </div>
-      </div>
-
-      <div
-        className={`text-sm font-semibold tabular-nums ${
-          isIncoming
-            ? "text-emerald-600"
-            : isOutgoing
-              ? "text-amber-600"
-              : "text-slate-600"
-        }`}
-      >
-        {isIncoming ? "+" : "-"}
-        {movement.quantity} units
-      </div>
+      )}
     </div>
   );
 }
