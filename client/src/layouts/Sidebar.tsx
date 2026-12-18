@@ -61,7 +61,7 @@ const navigation: NavigationItem[] = [
     label: "Returns",
     path: "/returns",
     icon: RotateCcw,
-    roles: ["owner", "outlet_manager"],
+    roles: [ "outlet_manager"],
   },
   {
     label: "Outlets",
@@ -75,12 +75,12 @@ const navigation: NavigationItem[] = [
   //   icon: Users,
   //   roles: ["owner"],
   // },
-  {
-    label: "Reports",
-    path: "/reports",
-    icon: ChartNoAxesCombined,
-    roles: ["owner"],
-  },
+  // {
+  //   label: "Reports",
+  //   path: "/reports",
+  //   icon: ChartNoAxesCombined,
+  //   roles: ["owner"],
+  // },
   {
     label: "Cash Closing",
     path: "/cash-closing",
