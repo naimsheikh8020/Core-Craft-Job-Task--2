@@ -1,63 +1,54 @@
 
 import { useState, type FormEvent } from "react";
-import type {
-  Outlet,
-  OutletManager,
-  CreateOutletInput,
-} from "../../types/outlet.types";
+import type { CreateOutletInput } from "../../types/outlet.types";
 import OutletModal, {
   FormField,
   ModalActions,
   outletInputClass,
 } from "./OutletModal";
 
-
 interface OutletFormModalProps {
-  outlet: Outlet | null;
-  managers: OutletManager[];
   onClose: () => void;
-  onSubmit: (data: CreateOutletInput) => boolean;
+  onSubmit: (data: CreateOutletInput) => Promise<void>;
 }
 
 export default function OutletFormModal({
-  outlet,
-  managers,
   onClose,
   onSubmit,
 }: OutletFormModalProps) {
-  const [name, setName] = useState(outlet?.name ?? "");
-  const [code, setCode] = useState(outlet?.code ?? "");
-  const [address, setAddress] = useState(outlet?.address ?? "");
-  const [phone, setPhone] = useState(outlet?.phone ?? "");
-  const [managerId, setManagerId] = useState(outlet?.managerId ?? "");
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [address, setAddress] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const assignableManagers = managers.filter(
-    (manager) =>
-      manager.status === "active" &&
-      (manager.outletId === null || manager.id === outlet?.managerId),
-  );
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setIsSubmitting(true);
 
-    const success = onSubmit({
-      name: name.trim(),
-      code: code.trim().toUpperCase(),
-      address: address.trim(),
-      phone: phone.trim(),
-      managerId,
-    });
-
-    if (!success) {
-      setError("Unable to save this outlet. Check the information and try again.");
+    try {
+      await onSubmit({
+        name: name.trim(),
+        code: code.trim().toUpperCase(),
+        address: address.trim(),
+        contactNumber: contactNumber.trim(),
+      });
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to create outlet.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   return (
     <OutletModal
-      title={outlet ? "Edit Outlet" : "Create Outlet"}
+      title="Create Outlet"
       description="Enter the outlet's basic information."
       onClose={onClose}
     >
@@ -94,26 +85,11 @@ export default function OutletFormModal({
 
         <FormField label="Contact Number">
           <input
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            value={contactNumber}
+            onChange={(event) => setContactNumber(event.target.value)}
             placeholder="01XXXXXXXXX"
             className={outletInputClass}
           />
-        </FormField>
-
-        <FormField label="Assign Manager">
-          <select
-            value={managerId}
-            onChange={(event) => setManagerId(event.target.value)}
-            className={outletInputClass}
-          >
-            <option value="">No manager assigned</option>
-            {assignableManagers.map((manager) => (
-              <option key={manager.id} value={manager.id}>
-                {manager.name}
-              </option>
-            ))}
-          </select>
         </FormField>
 
         {error && (
@@ -124,7 +100,7 @@ export default function OutletFormModal({
 
         <ModalActions
           onCancel={onClose}
-          submitLabel={outlet ? "Save Changes" : "Create Outlet"}
+          submitLabel={isSubmitting ? "Creating..." : "Create Outlet"}
         />
       </form>
     </OutletModal>

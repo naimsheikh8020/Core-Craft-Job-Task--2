@@ -14,42 +14,45 @@ interface ManagerFormModalProps {
   outlets: Outlet[];
   initialOutletId?: string;
   onClose: () => void;
-  onSubmit: (data: CreateManagerInput, outletId: string) => boolean;
+  onSubmit: (data: CreateManagerInput) => Promise<void>;
 }
 
 export default function ManagerFormModal({
   outlets,
-  initialOutletId = "",
   onClose,
   onSubmit,
 }: ManagerFormModalProps) {
-  const [name, setName] = useState("");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [outletId, setOutletId] = useState(initialOutletId);
+  const [outletId, setOutletId] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const availableOutlets = outlets.filter(
-    (outlet) =>
-      outlet.status === "active" &&
-      (!outlet.managerId || outlet.id === initialOutletId),
+    (outlet) => outlet.status === "active",
   );
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setIsSubmitting(true);
 
-    const success = onSubmit(
-      {
-        name: name.trim(),
+    try {
+      await onSubmit({
+        fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
         password,
-      },
-      outletId,
-    );
-
-    if (!success) {
-      setError("Could not create this manager. Check the email and outlet assignment.");
+        ...(outletId ? { outletId } : {}),
+      });
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not create manager.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -63,8 +66,8 @@ export default function ManagerFormModal({
         <FormField label="Full Name" required>
           <input
             required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
             placeholder="Manager name"
             className={outletInputClass}
           />
@@ -85,10 +88,10 @@ export default function ManagerFormModal({
           <input
             required
             type="password"
-            minLength={6}
+            minLength={8}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             className={outletInputClass}
           />
         </FormField>
@@ -100,8 +103,9 @@ export default function ManagerFormModal({
             className={outletInputClass}
           >
             <option value="">Create without assignment</option>
+
             {availableOutlets.map((outlet) => (
-              <option key={outlet.id} value={outlet.id}>
+              <option key={outlet._id} value={outlet._id}>
                 {outlet.name}
               </option>
             ))}
@@ -114,7 +118,10 @@ export default function ManagerFormModal({
           </p>
         )}
 
-        <ModalActions onCancel={onClose} submitLabel="Create Manager" />
+        <ModalActions
+          onCancel={onClose}
+          submitLabel={isSubmitting ? "Creating..." : "Create Manager"}
+        />
       </form>
     </OutletModal>
   );

@@ -1,5 +1,7 @@
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import OutletSummary from "../../components/outlets/OutletSummary";
 import OutletToolbar, {
@@ -9,67 +11,92 @@ import OutletTable from "../../components/outlets/OutletTable";
 import OutletManagers from "../../components/outlets/OutletManagers";
 import OutletFormModal from "../../components/outlets/OutletFormModal";
 import ManagerFormModal from "../../components/outlets/ManagerFormModal";
-import ConfirmDialog from "../../components/outlets/ConfirmDialog";
 
-import {
-  initialManagers,
-  initialOutlets,
-} from "../../data/outlets.data";
-
+import { useOutlets } from "../../hooks/outlets/useOutlets";
 import { useOutletStats } from "../../hooks/outlets/useOutletStats";
+import { useCreateOutlet } from "../../hooks/outlets/useCreateOutlet";
+
+import { useManagers } from "../../hooks/users/useManagers";
+import { useCreateManager } from "../../hooks/users/useCreateManager";
+import { useAssignManagerOutlet } from "../../hooks/users/useAssignManagerOutlet";
+import { useUpdateManagerStatus } from "../../hooks/users/useUpdateManagerStatus";
 
 import type {
   Outlet,
   OutletManager,
-  CreateManagerInput,
   CreateOutletInput,
+  CreateManagerInput,
 } from "../../types/outlet.types";
+import { useUpdateOutletStatus } from "../../hooks/outlets/useUpdateOutletStatus";
 
 type ModalType = "outlet" | "manager" | null;
 
-interface Confirmation {
-  title: string;
-  description: string;
-  confirmLabel: string;
-  action: () => void;
+function getErrorMessage(error: unknown): string {
+  const apiError = error as {
+    response?: {
+      data?: {
+        message?: string;
+      };
+    };
+  };
+
+  return (
+    apiError.response?.data?.message ||
+    (error instanceof Error ? error.message : "Something went wrong")
+  );
 }
 
 export default function Outlets() {
-  // Backend statistics
+  const queryClient = useQueryClient();
+
+  // Queries
+  const {
+    data: outlets = [],
+    isLoading: outletsLoading,
+    isError: outletsError,
+  } = useOutlets();
+
+  const {
+    data: managers = [],
+    isLoading: managersLoading,
+    isError: managersError,
+  } = useManagers();
+
   const {
     data: stats,
     isLoading: statsLoading,
     isError: statsError,
   } = useOutletStats();
 
-  // Existing mock data for table and manager list
-  const [outlets, setOutlets] = useState<Outlet[]>(initialOutlets);
-  const [managers, setManagers] =
-    useState<OutletManager[]>(initialManagers);
+  // Mutations
+  const createOutletMutation = useCreateOutlet();
+  const createManagerMutation = useCreateManager();
+  const assignManagerMutation = useAssignManagerOutlet();
+  const updateOutletStatusMutation = useUpdateOutletStatus();
+  const updateManagerStatusMutation = useUpdateManagerStatus();
 
+  // UI state
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
   const [modal, setModal] = useState<ModalType>(null);
-  const [editingOutlet, setEditingOutlet] = useState<Outlet | null>(null);
   const [managerOutletId, setManagerOutletId] = useState("");
 
-  const [confirmation, setConfirmation] =
-    useState<Confirmation | null>(null);
+  const isLoading = outletsLoading || managersLoading;
+  const hasError = outletsError || managersError;
 
   const filteredOutlets = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
-    return outlets.filter((outlet) => {
+    return outlets.filter((outlet: Outlet) => {
       const manager = managers.find(
-        (item) => item.id === outlet.managerId,
+        (item: OutletManager) => item.outlet?._id === outlet._id,
       );
 
       const matchesSearch =
         outlet.name.toLowerCase().includes(normalizedSearch) ||
         outlet.code.toLowerCase().includes(normalizedSearch) ||
         outlet.address.toLowerCase().includes(normalizedSearch) ||
-        (manager?.name.toLowerCase().includes(normalizedSearch) ?? false);
+        (manager?.fullName.toLowerCase().includes(normalizedSearch) ?? false);
 
       const matchesStatus =
         statusFilter === "all" || outlet.status === statusFilter;
@@ -80,284 +107,146 @@ export default function Outlets() {
 
   function closeModal() {
     setModal(null);
-    setEditingOutlet(null);
     setManagerOutletId("");
   }
 
-  function openCreateOutlet() {
-    setEditingOutlet(null);
-    setModal("outlet");
+  async function refreshOutletData() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["outlets"] }),
+      queryClient.invalidateQueries({ queryKey: ["outlets", "stats"] }),
+      queryClient.invalidateQueries({ queryKey: ["managers"] }),
+    ]);
   }
 
-  function openEditOutlet(outlet: Outlet) {
-    setEditingOutlet(outlet);
-    setModal("outlet");
-  }
+  // Create outlet
+  async function handleCreateOutlet(data: CreateOutletInput) {
+    try {
+      await createOutletMutation.mutateAsync(data);
+      await refreshOutletData();
 
-  function openCreateManager(outletId = "") {
-    const outlet = outlets.find((item) => item.id === outletId);
-
-    setManagerOutletId(
-      outlet && outlet.managerId === null && outlet.status === "active"
-        ? outletId
-        : "",
-    );
-
-    setModal("manager");
-  }
-
-  function handleSaveOutlet(data: CreateOutletInput): boolean {
-    const duplicateCode = outlets.some(
-      (outlet) =>
-        outlet.code.toLowerCase() === data.code.toLowerCase() &&
-        outlet.id !== editingOutlet?.id,
-    );
-
-    if (duplicateCode) {
-      window.alert("This outlet code already exists.");
-      return false;
+      toast.success("Outlet created successfully");
+      closeModal();
+    } catch (error) {
+      const message = getErrorMessage(error);
+      toast.error(message);
+      throw new Error(message);
     }
-
-    const selectedManagerId = data.managerId || null;
-
-    if (selectedManagerId) {
-      const manager = managers.find(
-        (item) => item.id === selectedManagerId,
-      );
-
-      if (
-        !manager ||
-        manager.status !== "active" ||
-        (manager.outletId !== null &&
-          manager.outletId !== editingOutlet?.id)
-      ) {
-        window.alert("This manager is not available for assignment.");
-        return false;
-      }
-    }
-
-    if (editingOutlet) {
-      const outletId = editingOutlet.id;
-      const previousManagerId = editingOutlet.managerId;
-
-      setOutlets((previous) =>
-        previous.map((outlet) =>
-          outlet.id === outletId
-            ? {
-                ...outlet,
-                ...data,
-                managerId: selectedManagerId,
-              }
-            : outlet,
-        ),
-      );
-
-      setManagers((previous) =>
-        previous.map((manager) => {
-          if (
-            manager.id === previousManagerId &&
-            manager.id !== selectedManagerId
-          ) {
-            return { ...manager, outletId: null };
-          }
-
-          if (manager.id === selectedManagerId) {
-            return { ...manager, outletId };
-          }
-
-          return manager;
-        }),
-      );
-    } else {
-      const newOutletId = crypto.randomUUID();
-
-      const newOutlet: Outlet = {
-        id: newOutletId,
-        ...data,
-        managerId: selectedManagerId,
-        status: "active",
-        createdAt: new Date().toISOString().split("T")[0],
-      };
-
-      setOutlets((previous) => [...previous, newOutlet]);
-
-      if (selectedManagerId) {
-        setManagers((previous) =>
-          previous.map((manager) =>
-            manager.id === selectedManagerId
-              ? { ...manager, outletId: newOutletId }
-              : manager,
-          ),
-        );
-      }
-    }
-
-    closeModal();
-    return true;
   }
 
-  function handleCreateManager(
-    data: CreateManagerInput,
+  // Create manager with optional outlet assignment
+  async function handleCreateManager(data: CreateManagerInput) {
+    try {
+      await createManagerMutation.mutateAsync(data);
+      await refreshOutletData();
+
+      toast.success("Manager created successfully");
+      closeModal();
+    } catch (error) {
+      const message = getErrorMessage(error);
+      toast.error(message);
+      throw new Error(message);
+    }
+  }
+
+  // Assign manager to outlet
+  async function handleAssignManager(
     outletId: string,
-  ): boolean {
-    const emailExists = managers.some(
-      (manager) =>
-        manager.email.toLowerCase() === data.email.toLowerCase(),
-    );
+    managerId: string,
+  ) {
+    if (!managerId) return;
 
-    if (emailExists) {
-      window.alert("A manager with this email already exists.");
-      return false;
+    try {
+      await assignManagerMutation.mutateAsync({
+        managerId,
+        data: { outletId },
+      });
+
+      await refreshOutletData();
+      toast.success("Manager assigned successfully");
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     }
-
-    if (outletId) {
-      const outlet = outlets.find((item) => item.id === outletId);
-
-      if (
-        !outlet ||
-        outlet.status !== "active" ||
-        outlet.managerId !== null
-      ) {
-        window.alert("This outlet is no longer available for assignment.");
-        return false;
-      }
-    }
-
-    const newManager: OutletManager = {
-      id: crypto.randomUUID(),
-      ...data,
-      role: "outlet_manager",
-      outletId: outletId || null,
-      status: "active",
-    };
-
-    setManagers((previous) => [...previous, newManager]);
-
-    if (outletId) {
-      setOutlets((previous) =>
-        previous.map((outlet) =>
-          outlet.id === outletId
-            ? { ...outlet, managerId: newManager.id }
-            : outlet,
-        ),
-      );
-    }
-
-    closeModal();
-    return true;
   }
 
-  function handleAssignManager(outletId: string, managerId: string) {
-    const outlet = outlets.find((item) => item.id === outletId);
-
-    if (!outlet) return;
-
-    if (outlet.managerId === (managerId || null)) return;
-
-    const manager = managerId
-      ? managers.find((item) => item.id === managerId)
-      : null;
-
-    if (
-      managerId &&
-      (!manager ||
-        manager.status !== "active" ||
-        (manager.outletId !== null && manager.outletId !== outletId))
-    ) {
-      window.alert("This manager is already assigned or unavailable.");
-      return;
-    }
-
-    setManagers((previous) =>
-      previous.map((item) => {
-        if (item.id === outlet.managerId) {
-          return { ...item, outletId: null };
-        }
-
-        if (item.id === managerId) {
-          return { ...item, outletId };
-        }
-
-        return item;
-      }),
-    );
-
-    setOutlets((previous) =>
-      previous.map((item) =>
-        item.id === outletId
-          ? { ...item, managerId: managerId || null }
-          : item,
-      ),
-    );
-  }
-
-  function requestDeleteManager(manager: OutletManager) {
-    setConfirmation({
-      title: "Delete manager?",
-      description: `Are you sure you want to delete ${manager.name}? Their outlet assignment will be removed as well.`,
-      confirmLabel: "Delete Manager",
-      action: () => {
-        setManagers((previous) =>
-          previous.filter((item) => item.id !== manager.id),
-        );
-
-        setOutlets((previous) =>
-          previous.map((outlet) =>
-            outlet.managerId === manager.id
-              ? { ...outlet, managerId: null }
-              : outlet,
-          ),
-        );
-      },
-    });
-  }
-
-  function requestDeleteOutlet(outlet: Outlet) {
-    if (outlet.managerId) {
-      window.alert(
-        "Unassign the outlet manager before deleting this outlet.",
-      );
-      return;
-    }
-
-    setConfirmation({
-      title: "Delete outlet?",
-      description: `Are you sure you want to delete ${outlet.name}? This demo action cannot be undone. In a real system, outlets with transaction history should be deactivated instead.`,
-      confirmLabel: "Delete Outlet",
-      action: () => {
-        setOutlets((previous) =>
-          previous.filter((item) => item.id !== outlet.id),
-        );
-      },
-    });
-  }
-
-  function requestToggleStatus(outlet: Outlet) {
+  // Activate / deactivate outlet
+  async function handleToggleOutletStatus(outlet: Outlet) {
     const nextStatus =
       outlet.status === "active" ? "inactive" : "active";
 
-    setConfirmation({
-      title: `${nextStatus === "active" ? "Activate" : "Deactivate"} outlet?`,
-      description: `${outlet.name} will be marked as ${nextStatus}.`,
-      confirmLabel:
-        nextStatus === "active" ? "Activate Outlet" : "Deactivate Outlet",
-      action: () => {
-        setOutlets((previous) =>
-          previous.map((item) =>
-            item.id === outlet.id
-              ? { ...item, status: nextStatus }
-              : item,
-          ),
-        );
-      },
-    });
+    const confirmed = window.confirm(
+      `Are you sure you want to ${nextStatus === "active" ? "activate" : "deactivate"} ${outlet.name}?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await updateOutletStatusMutation.mutateAsync({
+        id: outlet._id,
+        status: nextStatus,
+      });
+
+      await refreshOutletData();
+      toast.success(`Outlet ${nextStatus} successfully`);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   }
 
-  function confirmAction() {
-    if (!confirmation) return;
+  // Activate / deactivate manager
+  async function handleToggleManagerStatus(manager: OutletManager) {
+    const nextStatus =
+      manager.status === "active" ? "inactive" : "active";
 
-    confirmation.action();
-    setConfirmation(null);
+    const confirmed = window.confirm(
+      `Are you sure you want to ${nextStatus === "active" ? "activate" : "deactivate"} ${manager.fullName}?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await updateManagerStatusMutation.mutateAsync({
+        managerId: manager._id,
+        status: nextStatus,
+      });
+
+      await refreshOutletData();
+      toast.success(`Manager ${nextStatus} successfully`);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  }
+
+  function openCreateManager(outletId = "") {
+    setManagerOutletId(outletId);
+    setModal("manager");
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-60 items-center justify-center">
+        <p className="text-sm text-slate-500">Loading outlet data...</p>
+      </div>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6">
+        <p className="font-semibold text-red-700">
+          Failed to load outlet data.
+        </p>
+        <p className="mt-1 text-sm text-red-600">
+          Please check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => refreshOutletData()}
+          className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -367,7 +256,7 @@ export default function Outlets() {
         statusFilter={statusFilter}
         onSearchChange={setSearch}
         onStatusChange={setStatusFilter}
-        onAddOutlet={openCreateOutlet}
+        onAddOutlet={() => setModal("outlet")}
         onAddManager={() => openCreateManager()}
       />
 
@@ -394,9 +283,7 @@ export default function Outlets() {
         <OutletTable
           outlets={filteredOutlets}
           managers={managers}
-          onEdit={openEditOutlet}
-          onDelete={requestDeleteOutlet}
-          onToggleStatus={requestToggleStatus}
+          onToggleStatus={handleToggleOutletStatus}
           onAssignManager={handleAssignManager}
           onCreateManager={openCreateManager}
         />
@@ -404,17 +291,14 @@ export default function Outlets() {
 
       <OutletManagers
         managers={managers}
-        outlets={outlets}
         onAdd={() => openCreateManager()}
-        onDelete={requestDeleteManager}
+        onToggleStatus={handleToggleManagerStatus}
       />
 
       {modal === "outlet" && (
         <OutletFormModal
-          outlet={editingOutlet}
-          managers={managers}
           onClose={closeModal}
-          onSubmit={handleSaveOutlet}
+          onSubmit={handleCreateOutlet}
         />
       )}
 
@@ -426,16 +310,6 @@ export default function Outlets() {
           onSubmit={handleCreateManager}
         />
       )}
-
-      <ConfirmDialog
-        isOpen={Boolean(confirmation)}
-        title={confirmation?.title ?? ""}
-        description={confirmation?.description ?? ""}
-        confirmLabel={confirmation?.confirmLabel}
-        onConfirm={confirmAction}
-        onCancel={() => setConfirmation(null)}
-        danger
-      />
     </div>
   );
 }
