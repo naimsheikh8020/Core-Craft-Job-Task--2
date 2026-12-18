@@ -13,7 +13,7 @@ import { OutletDashboard } from "../pages/Dashboard/OutletDashboard";
 // import { Products } from "../pages/Products/Products";
 import Products from "../pages/Products/Products";
 import  Inventory  from "../pages/Inventory/Inventory";
-import { Transfers } from "../pages/Transfers/Transfers";
+import  Transfers  from "../pages/Transfers/Transfers";
 import { Sales } from "../pages/Sales/Sales";
 import { Returns } from "../pages/Returns/Returns";
 import { Outlets } from "../pages/Outlets/Outlets";
