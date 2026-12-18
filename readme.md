@@ -485,7 +485,7 @@ The project is developed incrementally. The implemented features should be verif
 
 Full Stack Developer
 
-GitHub: YOUR_GITHUB_PROFILE_URL
+GitHub: https://github.com/naimsheikh8020
 
 ---
 
