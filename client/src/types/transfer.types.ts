@@ -1,9 +1,10 @@
+
 export type TransferStatus =
   | "draft"
   | "in-transit"
   | "received"
-  | "partial"
-  | "discrepancy";
+  | "discrepancy"
+  | "cancelled";
 
 export interface TransferLocation {
   id: string;
@@ -13,6 +14,8 @@ export interface TransferLocation {
 
 export interface TransferProduct {
   id: string;
+  productId: string;
+  variantId: string;
   name: string;
   sku: string;
   size: string;
@@ -39,6 +42,7 @@ export interface StockTransfer {
 
 export interface CreateTransferInput {
   productId: string;
+  variantId: string;
   fromLocationId: string;
   toLocationId: string;
   quantity: number;
@@ -48,4 +52,13 @@ export interface CreateTransferInput {
 export interface ReceiveTransferInput {
   receivedQuantity: number;
   note: string;
+}
+export interface TransferProduct {
+  id: string;
+  productId: string;
+  variantId: string;
+  name: string;
+  sku: string;
+  size: string;
+  color: string;
 }

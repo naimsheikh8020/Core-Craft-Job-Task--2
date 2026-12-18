@@ -18,10 +18,10 @@ export default function StockMovementHistory({
   onClose,
 }: StockMovementHistoryProps) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-950">
-      <div className="flex items-center justify-between border-b border-gray-100 p-5 dark:border-gray-800">
+    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm ">
+      <div className="flex items-center justify-between border-b border-gray-100 p-5 ">
         <div>
-          <h2 className="font-semibold text-gray-900 dark:text-white">
+          <h2 className="font-semibold text-gray-900">
             Recent stock movements
           </h2>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -70,7 +70,7 @@ export default function StockMovementHistory({
                   </div>
 
                   <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white">
+                    <p className="text-sm font-medium text-gray-900 ">
                       {movement.description}
                     </p>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">

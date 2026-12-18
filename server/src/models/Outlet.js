@@ -34,4 +34,4 @@ const outletSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-export const Outlet = mongoose.model("Outlet", outletSchema);
+export  const Outlet = mongoose.model("Outlet", outletSchema);
