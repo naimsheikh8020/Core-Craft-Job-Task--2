@@ -16,6 +16,8 @@ import {
   initialOutlets,
 } from "../../data/outlets.data";
 
+import { useOutletStats } from "../../hooks/outlets/useOutletStats";
+
 import type {
   Outlet,
   OutletManager,
@@ -33,6 +35,14 @@ interface Confirmation {
 }
 
 export default function Outlets() {
+  // Backend statistics
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+  } = useOutletStats();
+
+  // Existing mock data for table and manager list
   const [outlets, setOutlets] = useState<Outlet[]>(initialOutlets);
   const [managers, setManagers] =
     useState<OutletManager[]>(initialManagers);
@@ -46,10 +56,6 @@ export default function Outlets() {
 
   const [confirmation, setConfirmation] =
     useState<Confirmation | null>(null);
-
-  const activeOutlets = outlets.filter(
-    (outlet) => outlet.status === "active",
-  ).length;
 
   const filteredOutlets = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -91,7 +97,6 @@ export default function Outlets() {
   function openCreateManager(outletId = "") {
     const outlet = outlets.find((item) => item.id === outletId);
 
-    // Never overwrite an existing manager accidentally.
     setManagerOutletId(
       outlet && outlet.managerId === null && outlet.status === "active"
         ? outletId
@@ -247,7 +252,6 @@ export default function Outlets() {
 
     if (!outlet) return;
 
-    // Selecting the current manager should do nothing.
     if (outlet.managerId === (managerId || null)) return;
 
     const manager = managerId
@@ -368,9 +372,15 @@ export default function Outlets() {
       />
 
       <OutletSummary
-        totalOutlets={outlets.length}
-        activeOutlets={activeOutlets}
-        totalManagers={managers.length}
+        totalOutlets={
+          statsLoading ? "..." : statsError ? "—" : stats?.totalOutlets ?? 0
+        }
+        activeOutlets={
+          statsLoading ? "..." : statsError ? "—" : stats?.activeOutlets ?? 0
+        }
+        totalManagers={
+          statsLoading ? "..." : statsError ? "—" : stats?.totalManagers ?? 0
+        }
       />
 
       <div className="space-y-3">

@@ -20,4 +20,8 @@ export const outletApi = {
     );
     return response.data.outlet;
   },
+  getStats: async () => {
+  const { data } = await api.get("/outlets/stats");
+  return data.stats;
+},
 };

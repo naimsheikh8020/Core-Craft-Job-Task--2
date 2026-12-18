@@ -1,5 +1,6 @@
 
 import { Outlet } from "../models/Outlet.js";
+import { User } from "../models/User.js";
 
 export async function createOutlet(data) {
   const { name, code, address, contactNumber } = data;
@@ -49,4 +50,28 @@ export async function getOutletStats() {
     activeOutlets,
     totalManagers,
   };
+}
+
+
+
+export async function updateOutletStatus(outletId, status) {
+  if (!["active", "inactive"].includes(status)) {
+    const error = new Error("Invalid outlet status");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const outlet = await Outlet.findById(outletId);
+
+  if (!outlet) {
+    const error = new Error("Outlet not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  outlet.status = status;
+
+  await outlet.save();
+
+  return outlet;
 }
